@@ -1,4 +1,5 @@
 
+
 name: Build Infinite City Bike
 
 on:
@@ -56,7 +57,6 @@ jobs:
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Found project: $PROJECT_DIR"
 
       - name: Configure Gradle
@@ -70,18 +70,12 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          root = Path(".")
-          for p in root.rglob("*.gradle"):
+          for p in Path(".").rglob("*.gradle"):
               s = p.read_text(errors="ignore")
-              s = s.replace(
-                  "jvmTarget = '1.8'",
-                  "jvmTarget = '17'"
-              )
-              s = s.replace(
-                  'jvmTarget = "1.8"',
-                  'jvmTarget = "17"'
-              )
+              s = s.replace("jvmTarget = '1.8'", "jvmTarget = '17'")
+              s = s.replace('jvmTarget = "1.8"', 'jvmTarget = "17"')
               p.write_text(s)
+
           print("Gradle configuration checked")
           PY
 
@@ -101,5 +95,4 @@ jobs:
         with:
           name: InfiniteCityBike-APK
           path: extracted/**/app/build/outputs/apk/debug/*.apk
-          if-
-          no-files-found: error
+          if-no-files-found: error
