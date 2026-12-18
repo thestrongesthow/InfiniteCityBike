@@ -14,55 +14,52 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
-      # Download repository
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # Java
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      # Android SDK
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      # Accept licenses automatically
-      - name: Accept Android SDK Licenses
         run: |
-          set -o pipefail
-          yes | sdkmanager --licenses
+          mkdir -p "$ANDROID_HOME/licenses"
 
-      # Install Android SDK
+          echo "8933bad161af4178b1185d1a37fbf41ea5269c55" > "$ANDROID_HOME/licenses/android-sdk-license"
+          echo "84831b9409646a918e30573bab4c9c91346d8abd" >> "$ANDROID_HOME/licenses/android-sdk-license"
+
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
       - name: Install Android SDK Packages
         run: |
-          sdkmanager \
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      # Extract upgraded project
       - name: Extract Project
         run: |
           mkdir -p extracted
 
-          if [ -f InfiniteCityBike-upgraded-source.zip ]; then
-            unzip -q InfiniteCityBike-upgraded-source.zip -d extracted
-          else
-            echo "ERROR: InfiniteCityBike-upgraded-source.zip not found!"
+          if [ ! -f InfiniteCityBike-upgraded-source.zip ]; then
+            echo "ERROR: ZIP file not found in repository root"
             exit 1
           fi
 
-      # Locate Android project
+          unzip -q InfiniteCityBike-upgraded-source.zip -d extracted
+
       - name: Find Android Project
         run: |
           PROJECT_FILE=$(find extracted -type f \
@@ -70,7 +67,7 @@ jobs:
             | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: Android Gradle project not found!"
+            echo "ERROR: Android Gradle project not found"
             exit 1
           fi
 
@@ -78,10 +75,9 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Found project: $PROJECT_DIR"
+          echo "Project found: $PROJECT_DIR"
 
-      # Prepare Gradle
-      - name: Configure Gradle
+      - name: Prepare Gradle
         run: |
           cd "$PROJECT_DIR"
 
@@ -89,7 +85,6 @@ jobs:
             chmod +x gradlew
           fi
 
-      # Build APK
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
@@ -100,12 +95,9 @@ jobs:
             gradle :app:assembleDebug --stacktrace
           fi
 
-      # Find and upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: InfiniteCityBike-APK
-          path: |
-            extracted/**/build/outputs/apk/debug/*.apk
+          path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          compression-level: 6
